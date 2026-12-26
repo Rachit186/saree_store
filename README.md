@@ -1,4 +1,5 @@
 # Saree Store: shop + admin portal + payments (MERN)
+Name : Rachit Jain
 
 Three programs, one command: the **API** (Express + MongoDB), the customer **shop** (React, port 5173) and a separate **admin portal**
 (React, port 5174). Online payments use **Razorpay** (UPI, cards, net banking) plus **cash on delivery**. An AI stylist ("Meera") uses Google Gemini.
