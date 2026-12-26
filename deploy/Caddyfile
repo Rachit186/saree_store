@@ -1,0 +1,72 @@
+# Caddy = the web server on your VPS. It (1) gets free https certificates automatically, (2) serves the built shop and admin
+# files, and (3) forwards API calls to Node. Replace yourdomain.in with your real domain (6 places) and save as /etc/caddy/Caddyfile.
+
+# ---- www -> main site ----
+www.yourdomain.in {
+	redir https://yourdomain.in{uri} permanent
+}
+
+# ---- THE SHOP ----
+yourdomain.in {
+	encode zstd gzip
+
+	# Anything that is NOT a static page goes to the Node API on this same machine
+	@node path /api/* /assets/* /sitemap.xml /robots.txt
+	handle @node {
+		reverse_proxy 127.0.0.1:5000
+	}
+
+	# Everything else = the React shop. Unknown paths fall back to index.html so React Router can handle them.
+	handle {
+		root * /var/www/saree-store/shop
+		try_files {path} /index.html
+		file_server
+		# Built JS/CSS files have unique names, so browsers may cache them forever.
+		# Everything else (index.html and deep links) must always be re-checked, or visitors could get an OLD index.html
+		# that points at JS files a new deploy has already deleted.
+		@notstatic not path /static/*
+		header @notstatic Cache-Control "no-cache"
+		header /static/* Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+# ---- THE ADMIN PORTAL (separate address, separate login) ----
+admin.yourdomain.in {
+	encode zstd gzip
+
+	@node path /api/* /assets/*
+	handle @node {
+		reverse_proxy 127.0.0.1:5000
+	}
+	handle {
+		root * /var/www/saree-store/admin
+		try_files {path} /index.html
+		file_server
+		# Built JS/CSS files have unique names, so browsers may cache them forever.
+		# Everything else (index.html and deep links) must always be re-checked, or visitors could get an OLD index.html
+		# that points at JS files a new deploy has already deleted.
+		@notstatic not path /static/*
+		header @notstatic Cache-Control "no-cache"
+		header /static/* Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	# OPTIONAL extra lock: only allow your own home/shop IP address to even open the admin site.
+	# Remove the leading # on the next two lines and put your IP in (find it by searching "what is my IP").
+	# @blocked not remote_ip 203.0.113.10
+	# respond @blocked "Not found" 404
+}
